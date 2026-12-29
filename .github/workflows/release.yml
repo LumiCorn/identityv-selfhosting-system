@@ -80,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f "${RUNNER_TEMP}/android-build.log" ]; then
-            mapfile -t DIAGNOSTICS < <(grep -E -i 'FAILURE:|What went wrong:|Could not |error:|Execution failed|Exception|not found|build.gradle line' "${RUNNER_TEMP}/android-build.log" | head -8)
+            mapfile -t DIAGNOSTICS < <(grep -E -i 'FAILURE:|What went wrong:|Could not |error:|Execution failed|Exception|Caused by:|Value is null|not found|build.gradle:[0-9]+' "${RUNNER_TEMP}/android-build.log" | head -12)
             if [ "${#DIAGNOSTICS[@]}" -eq 0 ]; then
               DIAGNOSTICS=("$(tail -30 "${RUNNER_TEMP}/android-build.log" | tr '\n' ' ')")
             fi

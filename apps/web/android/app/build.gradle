@@ -16,11 +16,12 @@ android {
     namespace = "com.lumi.identityvselfhosting"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.lumi.identityvselfhosting"
-        minSdkVersion rootProject.ext.minSdkVersion
-        versionCode (findProperty('APP_VERSION_CODE') ?: '1').toInteger()
-        versionName (findProperty('APP_VERSION_NAME') ?: '0.1.0')
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        applicationId = "com.lumi.identityvselfhosting"
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = (project.findProperty('APP_VERSION_CODE') ?: '1').toString().toInteger()
+        versionName = (project.findProperty('APP_VERSION_NAME') ?: '0.1.0').toString()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
