@@ -41,6 +41,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          LOG_FILE="${RUNNER_TEMP}/android-build.log"
+          set +e
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > apps/web/android/release.jks
             cat > apps/web/android/keystore.properties <<EOF
@@ -49,10 +51,27 @@ jobs:
           keyAlias=$ANDROID_KEY_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
-            ./apps/web/android/gradlew -p apps/web/android assembleRelease --no-daemon -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER"
+            ./apps/web/android/gradlew -p apps/web/android assembleRelease --no-daemon --stacktrace -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER" >"$LOG_FILE" 2>&1
           else
-            ./apps/web/android/gradlew -p apps/web/android assembleDebug --no-daemon -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER"
+            ./apps/web/android/gradlew -p apps/web/android assembleDebug --no-daemon --stacktrace -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER" >"$LOG_FILE" 2>&1
           fi
+          BUILD_STATUS=$?
+          cat "$LOG_FILE"
+          {
+            echo '### Android build log'
+            echo '```text'
+            tail -200 "$LOG_FILE"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$BUILD_STATUS"
+
+      - name: Upload Android build log on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/android-build.log
+          if-no-files-found: ignore
 
       - name: Prepare release asset
         run: |
