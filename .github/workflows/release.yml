@@ -45,9 +45,10 @@ jobs:
           LOG_FILE="${RUNNER_TEMP}/android-build.log"
           set +e
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > apps/web/android/release.jks
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > apps/web/android/release.p12
             cat > apps/web/android/keystore.properties <<EOF
-          storeFile=../release.jks
+          storeFile=../release.p12
+          storeType=PKCS12
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
