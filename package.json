@@ -1,0 +1,17 @@
+{
+  "name": "identityv-selfhosting-system",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@8.15.9",
+  "scripts": {
+    "dev": "pnpm --filter @identityv/web dev",
+    "dev:api": "pnpm --filter @identityv/api dev",
+    "build": "pnpm --filter @identityv/web build",
+    "build:web": "pnpm --filter @identityv/web build",
+    "typecheck": "pnpm --filter @identityv/web exec vue-tsc -b",
+    "typecheck:api": "pnpm --filter @identityv/api exec tsc --noEmit",
+    "cap:add:android": "pnpm --filter @identityv/web cap:add:android",
+    "cap:sync": "pnpm --filter @identityv/web cap:sync",
+    "android:build:debug": "pnpm --filter @identityv/web android:build:debug"
+  }
+}

@@ -1,0 +1,73 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @identityv/web build
+        env:
+          VITE_API_BASE_URL: https://identityv-delivery-api.1344998216ss.workers.dev
+          VITE_APP_VERSION: ${{ github.ref_name }}
+          VITE_GITHUB_REPOSITORY: ${{ github.repository }}
+      - run: pnpm --filter @identityv/web cap sync
+
+      - name: Prepare Android signing files
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > apps/web/android/release.jks
+          cat > apps/web/android/keystore.properties <<EOF
+          storeFile=../release.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      - name: Build signed APK
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./apps/web/android/gradlew -p apps/web/android assembleRelease --no-daemon -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER"
+
+      - name: Build installable debug APK when no signing key is configured
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./apps/web/android/gradlew -p apps/web/android assembleDebug --no-daemon -PAPP_VERSION_NAME="$VERSION" -PAPP_VERSION_CODE="$GITHUB_RUN_NUMBER"
+
+      - name: Prepare release asset
+        run: |
+          mkdir -p release-assets
+          APK=$(find apps/web/android/app/build/outputs/apk -type f -name '*.apk' | head -1)
+          cp "$APK" "release-assets/identityv-selfhosting-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-assets/*.apk --title "$GITHUB_REF_NAME" --generate-notes

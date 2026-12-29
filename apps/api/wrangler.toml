@@ -1,0 +1,9 @@
+name = "identityv-delivery-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "identityv-selfhosting-system"
+database_id = "6a904578-b88f-4a4d-857d-b8e92ab59512"
+migrations_dir = "migrations"
