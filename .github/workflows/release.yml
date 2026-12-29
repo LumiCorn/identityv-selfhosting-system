@@ -80,7 +80,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f "${RUNNER_TEMP}/android-build.log" ]; then
-            DESCRIPTION=$(tail -30 "${RUNNER_TEMP}/android-build.log" | tr '\n' ' ' | cut -c1-140)
+            DESCRIPTION=$(grep -E -i -m 8 'FAILURE:|What went wrong:|Could not |error:|Execution failed|Exception|not found' "${RUNNER_TEMP}/android-build.log" | tr '\n' ' ' | cut -c1-140)
+            if [ -z "$DESCRIPTION" ]; then
+              DESCRIPTION=$(tail -30 "${RUNNER_TEMP}/android-build.log" | tr '\n' ' ' | cut -c1-140)
+            fi
             gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
               -f state=error \
               -f context='Android build diagnostic' \
