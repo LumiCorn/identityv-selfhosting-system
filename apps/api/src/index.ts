@@ -68,7 +68,7 @@ export default {
             id: String(item.id || '').trim(),
             accountId: String(item.accountId || '').trim(),
             date: String(item.date || '').trim(),
-            time: String(item.time || '').trim(),
+            time: String(item.time || '00:00').trim(),
             nickname: String(item.nickname || '').trim(),
             playerUid: String(item.playerUid || '').trim(),
             item: String(item.item || '').trim(),
@@ -77,7 +77,7 @@ export default {
             createdAt: Number(item.createdAt) || Date.now(),
           };
         });
-        if (records.some((item) => !item.id || !accountIds.has(item.accountId) || !item.date || !item.time || !item.nickname || !item.playerUid || !item.item || !Number.isFinite(item.echoes) || item.echoes < 0)) {
+        if (records.some((item) => !item.id || !accountIds.has(item.accountId) || !item.date || !item.nickname || !item.playerUid || !item.item || !Number.isFinite(item.echoes) || item.echoes < 0)) {
           return error('订单数据不完整，或引用了不存在的账号');
         }
         if (new Set(records.map((item) => item.id)).size !== records.length) return error('订单 ID 不能重复');
@@ -151,12 +151,12 @@ export default {
         const body = await request.json<Record<string, unknown>>();
         const accountId = String(body.accountId || '');
         const date = String(body.date || '');
-        const time = String(body.time || '');
+        const time = String(body.time || '00:00');
         const nickname = String(body.nickname || '').trim();
         const playerUid = String(body.playerUid || '').trim();
         const item = String(body.item || '').trim();
         const echoes = Number(body.echoes);
-        if (!accountId || !date || !time || !nickname || !playerUid || !item || !Number.isFinite(echoes) || echoes < 0) return error('订单字段不完整');
+        if (!accountId || !date || !nickname || !playerUid || !item || !Number.isFinite(echoes) || echoes < 0) return error('订单字段不完整');
         const account = await env.DB.prepare('SELECT daily_limit AS dailyLimit FROM accounts WHERE id = ?').bind(accountId).first<{ dailyLimit: number }>();
         if (!account) return error('账号不存在', 404);
         const count = await env.DB.prepare('SELECT COUNT(*) AS count FROM delivery_records WHERE account_id = ? AND delivery_date = ?').bind(accountId, date).first<{ count: number }>();

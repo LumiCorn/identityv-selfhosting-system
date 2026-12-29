@@ -6,14 +6,14 @@ import { checkLatestRelease, downloadAndInstallApk, isAndroidApp, updateConfig }
 
 onMounted(() => {
 const STORAGE_KEY = 'identityv-delivery-ledger-v1';
+        const DEFAULT_RECORD_TIME = '00:00';
         const today = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 10); };
-        const nowTime = () => new Date().toTimeString().slice(0, 5);
         const uid = () => `${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const defaultState = {
           accounts: [{ id: 'main', name: '主号', dailyLimit: 5 }],
           activeAccountId: 'main',
           records: [
-            { id: uid(), accountId: 'main', date: today(), time: '10:30', nickname: '示例玩家', playerUid: '12345678', item: '记忆珍宝 × 1', echoes: 1316, status: 'pending', createdAt: Date.now() }
+            { id: uid(), accountId: 'main', date: today(), time: DEFAULT_RECORD_TIME, nickname: '示例玩家', playerUid: '12345678', item: '记忆珍宝 × 1', echoes: 1316, status: 'pending', createdAt: Date.now() }
           ],
           contacts: []
         };
@@ -79,7 +79,7 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
         async function pushRemoteRecord(record) {
           if (!isApiConfigured) return;
           try {
-            const remote = await api.createRecord({ accountId: record.accountId, date: record.date, time: record.time, nickname: record.nickname, playerUid: record.playerUid, item: record.item, echoes: record.echoes });
+            const remote = await api.createRecord({ accountId: record.accountId, date: record.date, time: record.time || DEFAULT_RECORD_TIME, nickname: record.nickname, playerUid: record.playerUid, item: record.item, echoes: record.echoes });
             Object.assign(record, remote);
             persist();
             render();
@@ -165,11 +165,11 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
           if (new Set(accounts.map((item) => item.id)).size !== accounts.length) throw new Error('账号 ID 不能重复');
           const accountIds = new Set(accounts.map((item) => item.id));
           const records = imported.records.map((item) => ({
-            id: String(item.id || '').trim(), accountId: String(item.accountId || '').trim(), date: String(item.date || '').trim(), time: String(item.time || '').trim(),
+            id: String(item.id || '').trim(), accountId: String(item.accountId || '').trim(), date: String(item.date || '').trim(), time: String(item.time || DEFAULT_RECORD_TIME).trim(),
             nickname: String(item.nickname || '').trim(), playerUid: String(item.playerUid || '').trim(), item: String(item.item || '').trim(), echoes: Number(item.echoes),
             status: item.status === 'sent' ? 'sent' : 'pending', createdAt: Number(item.createdAt) || Date.now(),
           }));
-          if (records.some((item) => !item.id || !accountIds.has(item.accountId) || !item.date || !item.time || !item.nickname || !item.playerUid || !item.item || !Number.isFinite(item.echoes) || item.echoes < 0)) throw new Error('订单数据不完整，或引用了不存在的账号');
+          if (records.some((item) => !item.id || !accountIds.has(item.accountId) || !item.date || !item.nickname || !item.playerUid || !item.item || !Number.isFinite(item.echoes) || item.echoes < 0)) throw new Error('订单数据不完整，或引用了不存在的账号');
           if (new Set(records.map((item) => item.id)).size !== records.length) throw new Error('订单 ID 不能重复');
           const counts = {};
           records.forEach((item) => { const key = `${item.accountId}|${item.date}`; counts[key] = (counts[key] || 0) + 1; });
@@ -277,7 +277,7 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
         function renderRecord(item) {
           const status = item.status === 'sent' ? '<span class="pill sent">已送出</span>' : '<span class="pill pending">待送</span>';
           return `<article class="record-card">
-            <div class="record-main"><div><div class="record-title"><strong>${escapeHtml(item.nickname)}</strong><span class="pill">UID ${escapeHtml(item.playerUid)}</span>${status}</div><div class="record-meta"><span>道具：<b>${escapeHtml(item.item)}</b></span><span>时间：<b>${escapeHtml(item.time || '未填写')}</b></span></div></div><div class="record-echo">${formatNumber(item.echoes)} 回声</div></div>
+            <div class="record-main"><div><div class="record-title"><strong>${escapeHtml(item.nickname)}</strong><span class="pill">UID ${escapeHtml(item.playerUid)}</span>${status}</div><div class="record-meta"><span>道具：<b>${escapeHtml(item.item)}</b></span></div></div><div class="record-echo">${formatNumber(item.echoes)} 回声</div></div>
             <div class="record-actions"><button class="button small" data-action="copy-uid" data-id="${item.id}">复制 UID</button><button class="button small" data-action="copy-name" data-id="${item.id}">复制昵称</button><button class="button small" data-action="copy-record" data-id="${item.id}">复制整单</button><button class="button small" data-action="toggle-status" data-id="${item.id}">${item.status === 'sent' ? '改为待送' : '标记已送'}</button><button class="button small" data-action="edit" data-id="${item.id}">修改</button><button class="button small danger" data-action="delete" data-id="${item.id}">删除</button></div>
           </article>`;
         }
@@ -290,17 +290,15 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
         }
         function resetQuickForm() {
           ['quickNickname', 'quickUid', 'quickItem', 'quickEcho', 'pasteInput'].forEach((id) => $(id).value = '');
-          $('quickTime').value = nowTime();
         }
         function populateModal(item) {
           $('modalNickname').value = item?.nickname || '';
           $('modalUid').value = item?.playerUid || '';
           $('modalItem').value = item?.item || '';
           $('modalEcho').value = item?.echoes ?? '';
-          $('modalTime').value = item?.time || nowTime();
         }
         function getFormValues(prefix) {
-          return { nickname: $(`${prefix}Nickname`).value.trim(), playerUid: $(`${prefix}Uid`).value.trim(), item: $(`${prefix}Item`).value.trim(), echoes: Number($(`${prefix}Echo`).value), time: $(`${prefix}Time`).value || nowTime() };
+          return { nickname: $(`${prefix}Nickname`).value.trim(), playerUid: $(`${prefix}Uid`).value.trim(), item: $(`${prefix}Item`).value.trim(), echoes: Number($(`${prefix}Echo`).value) };
         }
         function validate(values) {
           if (!values.nickname) return '请填写昵称';
@@ -322,7 +320,7 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
             if (record) { Object.assign(record, values); void updateRemoteRecord(record); }
             showToast('订单已修改');
           } else {
-            const record = { id: uid(), accountId: current.id, date: selectedDate(), ...values, status: 'pending', createdAt: Date.now() };
+            const record = { id: uid(), accountId: current.id, date: selectedDate(), time: DEFAULT_RECORD_TIME, ...values, status: 'pending', createdAt: Date.now() };
             state.records.push(record);
             void pushRemoteRecord(record);
             showToast('订单已保存');
@@ -331,20 +329,47 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
         }
         function parsePastedText(text) {
           const source = text.replace(/\r/g, '');
-          const lineValue = (labels) => { const pattern = new RegExp(`(?:${labels.join('|')})\\s*(?:[：:：=]\\s*)?([^\\n]+)`, 'i'); const match = source.match(pattern); return match ? match[1].trim() : ''; };
-          let parsed = { nickname: lineValue(['昵称', '名字', '玩家', '名称']), playerUid: lineValue(['UID', 'uid', 'ID', 'id']), item: lineValue(['道具', '礼包', '物品', '代送']), echoes: lineValue(['回声', '回響', 'echo']), time: lineValue(['时间', '時間', '代送时间']) };
+          const lines = source.split('\n').map((line) => line.trim());
+          const labelPattern = /^(?:日期|订单日期|下单日期|昵称|名字|玩家|名称|UID|ID|道具|礼包|物品|代送道具|代送|皮肤|回声|回響|echo|时间|時間)\s*(?:[：:=]\s*)?/i;
+          const readLabelValue = (labels) => {
+            const pattern = new RegExp(`^(?:${labels.join('|')})\\s*(?:[：:=]\\s*)?(.*)$`, 'i');
+            for (let index = 0; index < lines.length; index += 1) {
+              const match = lines[index].match(pattern);
+              if (!match) continue;
+              const direct = match[1].trim();
+              if (direct) return direct;
+              for (let next = index + 1; next < lines.length; next += 1) {
+                if (lines[next] && !labelPattern.test(lines[next])) return lines[next];
+              }
+            }
+            return '';
+          };
+          const toIsoDate = (year, month, day) => {
+            const value = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+            if (value.getUTCFullYear() !== Number(year) || value.getUTCMonth() !== Number(month) - 1 || value.getUTCDate() !== Number(day)) return '';
+            return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          };
+          const parseDate = () => {
+            const full = source.match(/(?:20\d{2})\s*[年./-]\s*\d{1,2}\s*[月./-]\s*\d{1,2}\s*日?/);
+            const fullParts = full?.[0].match(/(20\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
+            if (fullParts) return toIsoDate(fullParts[1], fullParts[2], fullParts[3]);
+            const short = source.match(/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+            if (short) return toIsoDate(new Date().getFullYear(), short[1], short[2]);
+            const shortNumeric = source.match(/(?<!\d)(\d{1,2})[\/.-](\d{1,2})(?!\d)/);
+            if (shortNumeric) return toIsoDate(new Date().getFullYear(), shortNumeric[1], shortNumeric[2]);
+            return '';
+          };
+          let parsed = { date: parseDate(), nickname: readLabelValue(['昵称', '名字', '玩家', '名称']), playerUid: readLabelValue(['UID', 'ID']), item: readLabelValue(['道具', '礼包', '物品', '代送道具', '皮肤']), echoes: readLabelValue(['回声', '回響', 'echo']) };
           if (!parsed.playerUid) { const match = source.match(/(?:UID|uid|ID|id)\s*[：:=]?\s*(\d{4,})/); if (match) parsed.playerUid = match[1]; }
           if (!parsed.echoes) { const match = source.match(/([\d,.]+)\s*(?:回声|回響|echo)/i); if (match) parsed.echoes = match[1]; }
-          if (!parsed.time) { const match = source.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/); if (match) parsed.time = match[0]; }
-          if (!parsed.nickname && source.trim() && !/^\d+$/.test(source.trim())) { const first = source.split('\n').map((line) => line.trim()).find((line) => line && !/(UID|回声|道具|时间|礼包|echo)/i.test(line)); if (first && first.length < 40) parsed.nickname = first.replace(/^[：:：\s]+|[：:：\s]+$/g, ''); }
-          if (!parsed.item) { const itemLine = source.split('\n').map((line) => line.trim()).find((line) => line && line.length < 40 && /(礼包|道具|珍宝|时装|挂件|皮肤)/i.test(line) && !/(回声|UID|时间|echo)/i.test(line)); if (itemLine) parsed.item = itemLine.replace(/^(?:道具|礼包|物品|代送)\s*[：:：=]?\s*/i, ''); }
-          parsed.echoes = parsed.echoes.replace(/,/g, '');
+          if (!parsed.nickname && source.trim() && !/^\d+$/.test(source.trim())) { const first = lines.find((line) => line && !labelPattern.test(line) && !/(回声|道具|礼包|echo)/i.test(line)); if (first && first.length < 40) parsed.nickname = first.replace(/^[：:：\s]+|[：:：\s]+$/g, ''); }
+          if (!parsed.item) { const itemLine = lines.find((line) => line && line.length < 100 && !labelPattern.test(line) && /(礼包|道具|珍宝|时装|挂件|皮肤|蓝挂|紫皮)/i.test(line)); if (itemLine) parsed.item = itemLine; }
+          parsed.item = parsed.item.replace(/^(?:道具|礼包|物品|代送道具|皮肤)\s*[：:：=]?\s*/i, '').trim();
+          parsed.echoes = parsed.echoes.replace(/,/g, '').trim();
           return parsed;
         }
 
         $('dateInput').value = today();
-        $('quickTime').value = nowTime();
-        $('modalTime').value = nowTime();
         $('accountSelect').addEventListener('change', (event) => { state.activeAccountId = event.target.value; persist(); render(); void syncRemote(true); });
         $('dateInput').addEventListener('change', () => { render(); void syncRemote(true); });
         $('searchInput').addEventListener('input', render);
@@ -378,9 +403,13 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
           $('quickUid').value = parsed.playerUid || $('quickUid').value;
           $('quickItem').value = parsed.item || $('quickItem').value;
           $('quickEcho').value = parsed.echoes || $('quickEcho').value;
-          $('quickTime').value = parsed.time || $('quickTime').value || nowTime();
           const count = Object.values(parsed).filter(Boolean).length;
-          showToast(count ? `已识别 ${count} 项信息，请确认后保存` : '没有识别到字段，请按提示填写');
+          if (parsed.date) {
+            $('dateInput').value = parsed.date;
+            render();
+            void syncRemote(false);
+          }
+          showToast(count ? `已识别 ${count} 项信息${parsed.date ? `，已归类到 ${formatDate(parsed.date)}` : ''}，请确认后保存` : '没有识别到字段，请按提示填写');
         });
         $('recordList').addEventListener('click', async (event) => {
           const button = event.target.closest('[data-action]'); if (!button) return;
@@ -394,11 +423,11 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
           if (action === 'copy-record') copyText(formatRecordText(record), '整单信息已复制');
         });
         async function copyText(text, message) { try { await navigator.clipboard.writeText(text); } catch { const area = document.createElement('textarea'); area.value = text; document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove(); } showToast(message); }
-        function formatRecordText(record) { return `昵称：${record.nickname}\nUID：${record.playerUid}\n代送道具：${record.item}\n回声：${record.echoes}\n代送时间：${record.time || '未填写'}`; }
+        function formatRecordText(record) { return `昵称：${record.nickname}\nUID：${record.playerUid}\n代送道具：${record.item}\n回声：${record.echoes}`; }
         $('copyDayBtn').addEventListener('click', () => {
           const records = recordsForDate();
           if (!records.length) return showToast('当前日期还没有订单');
-          const text = [`${formatDate(selectedDate())} ${account().name} 代送记录`, ...records.map((record, index) => `${index + 1}. ${record.nickname}（UID：${record.playerUid}）｜${record.item}｜${record.echoes} 回声｜${record.time || '未填写'}｜${record.status === 'sent' ? '已送' : '待送'}`)].join('\n');
+          const text = [`${formatDate(selectedDate())} ${account().name} 代送记录`, ...records.map((record, index) => `${index + 1}. ${record.nickname}（UID：${record.playerUid}）｜${record.item}｜${record.echoes} 回声｜${record.status === 'sent' ? '已送' : '待送'}`)].join('\n');
           copyText(text, '本日文案已复制');
         });
         $('manageAccountsBtn').addEventListener('click', () => { $('newAccountName').value = ''; $('newAccountLimit').value = '5'; renderAccountList(); openModal('accountModal'); });
@@ -509,8 +538,8 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
               <div class="panel-heading"><div><h2>快速录入</h2><p>支持粘贴整段订单信息自动识别</p></div></div>
               <div class="quick-form">
                 <div class="paste-box">
-                  <textarea id="pasteInput" placeholder="例如：\n昵称：小夜\nUID：12345678\n道具：渔女礼包\n回声：1316\n时间：20:30"></textarea>
-                  <div class="paste-actions"><span class="hint">识别 UID、昵称、道具、回声和时间</span><button id="parseBtn" class="button small">自动识别</button></div>
+                  <textarea id="pasteInput" placeholder="例如：\n日期：2026-12-29\n皮肤：\n紫皮渔女-引梦人+蓝挂-入梦之刃\n昵称：小夜\nUID：12345678\n回声：1316"></textarea>
+                  <div class="paste-actions"><span class="hint">识别日期、UID、昵称、道具和回声</span><button id="parseBtn" class="button small">自动识别</button></div>
                 </div>
                 <div class="field-row">
                   <div class="field"><label for="quickNickname">昵称</label><input id="quickNickname" placeholder="对方昵称" /></div>
@@ -520,7 +549,6 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
                   <div class="field"><label for="quickItem">代送道具</label><input id="quickItem" placeholder="如：渔女礼包" /></div>
                   <div class="field"><label for="quickEcho">回声金额</label><input id="quickEcho" inputmode="decimal" placeholder="如：1316" /></div>
                 </div>
-                <div class="field"><label for="quickTime">代送时间</label><input id="quickTime" type="time" /></div>
                 <button id="quickSaveBtn" class="button primary">保存这单</button>
               </div>
             </section>
@@ -561,7 +589,6 @@ const STORAGE_KEY = 'identityv-delivery-ledger-v1';
             <div class="field"><label for="modalItem">代送道具</label><input id="modalItem" required placeholder="如：渔女礼包" /></div>
             <div class="field"><label for="modalEcho">回声金额</label><input id="modalEcho" required inputmode="decimal" placeholder="如：1316" /></div>
           </div>
-          <div class="field"><label for="modalTime">代送时间</label><input id="modalTime" type="time" required /></div>
         </div>
         <div class="modal-footer"><button class="button" data-close-modal="recordModal">取消</button><button id="modalSaveBtn" class="button primary">保存订单</button></div>
       </div>
