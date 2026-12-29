@@ -32,7 +32,9 @@ jobs:
           VITE_API_BASE_URL: https://identityv-delivery-api.1344998216ss.workers.dev
           VITE_APP_VERSION: ${{ github.ref_name }}
           VITE_GITHUB_REPOSITORY: ${{ github.repository }}
-      - run: pnpm --filter @identityv/web cap sync
+      - run: pnpm --filter @identityv/web run cap:sync
+      - name: Verify bundled web assets
+        run: test -s apps/web/android/app/src/main/assets/public/index.html
 
       - name: Build Android APK
         env:
